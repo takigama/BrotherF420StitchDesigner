@@ -6,6 +6,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1424);--ink:light-dark(#101b33,#eaf0fc);--soft:light-dark(#50607f,#a5b4d2);--panel:light-dark(#e6eefb,#172340);--line:light-dark(#b9c9e6,#3a4b72);--band:light-dark(#0b3fa8,#0a2d78);--acc:light-dark(#0b3fa8,#7fabff);--sel:light-dark(#c2410c,#ffa257);--on:light-dark(#fff,#0d1424)}
+:root[data-look=raspberry]{--bg:light-dark(#fff,#1a1217);--ink:light-dark(#24121b,#f8ebf1);--soft:light-dark(#6d5460,#c3a9b5);--panel:light-dark(#fbe9ef,#2b1b24);--line:light-dark(#d9bcc8,#573c49);--band:light-dark(#a8123f,#6d0c2a);--acc:light-dark(#a8123f,#ff7fa3);--sel:light-dark(#00706c,#4fd6cf);--on:light-dark(#fff,#1a1217)}
+:root[data-look=forest]{--bg:light-dark(#fff,#0e1913);--ink:light-dark(#10251a,#e8f5ec);--soft:light-dark(#4d6757,#a3bfae);--panel:light-dark(#e4f2e8,#18291f);--line:light-dark(#b4d0bd,#38523f);--band:light-dark(#14603a,#0c4026);--acc:light-dark(#14603a,#6fd198);--sel:light-dark(#9a1f7c,#ff9be0);--on:light-dark(#fff,#0e1913)}
+:root[data-look=charcoal]{--bg:light-dark(#fff,#141414);--ink:light-dark(#1a1a1a,#f2f2f2);--soft:light-dark(#5c5c5c,#b5b5b5);--panel:light-dark(#efefef,#222);--line:light-dark(#c9c9c9,#484848);--band:light-dark(#2b2b2b,#000);--acc:light-dark(#2b2b2b,#e2e2e2);--sel:light-dark(#0062cc,#74b4ff);--on:light-dark(#fff,#141414)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -33,10 +36,11 @@ input[type=file]{width:100%}::file-selector-button{font:inherit;font-weight:600;
 <style>
 header{background:var(--band);color:#fff;padding-block:18px}
 header .row{gap:12px 20px}h1{font-size:32px;line-height:1.05;font-weight:800;margin-right:auto}
-#name{width:min(320px,100%);background:#fff;color:#101b33;border:0;font-weight:600}
+#name,#look{color-scheme:light;background:#fff;color:#1a1a1a;border:0;font-weight:600}#name{width:min(280px,100%)}header label{flex:none}header .f{display:inline-flex;gap:10px;align-items:center;max-width:100%}
 </style>
 <header><div class="w row"><h1>F420 stitch designer</h1>
-<label for="name">Stitch name</label><input id="name" type="text" maxlength="60" autocomplete="off">
+<span class="f"><label for="name">Stitch name</label><input id="name" type="text" maxlength="60" autocomplete="off"></span>
+<span class="f"><label for="look">Colours</label><select id="look"><option value="blue">Blue</option><option value="raspberry">Raspberry</option><option value="forest">Forest</option><option value="charcoal">Charcoal</option></select></span>
 <span id="saved" role="status" style="font-size:14px"></span></div></header>
 <style>
 #tools{padding-block:14px}.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
@@ -114,7 +118,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const examples=()=>EX.map(e=>({id:uid(),name:e[0],p:parse(e[1])}));
 // valid point list from any source: whole numbers on the grid
 function clean(p){let moved=0;const o=(Array.isArray(p)?p:[]).filter(q=>Array.isArray(q)&&isFinite(q[0])&&isFinite(q[1])).map(q=>{const x=clampI(Math.round(+q[0]),0,COLS),y=clampI(Math.round(+q[1]),0,ROWS);if(x!=+q[0]||y!=+q[1])moved++;return[x,y,+q[2]===3?3:1]});return{p:o,moved}}
-let db={v:1,cur:'',items:[],mm:.5,thread:'#0b3fa8',fabric:'#f4f1ea'},mode='edit',newT=3,a=0,b=0,zoom=0,U=[],R=[],timer=0,pic=null,actual=false,dragging=null,storeOK=true,toastMsg='';
+const LOOKS={blue:'#0b3fa8',raspberry:'#a8123f',forest:'#14603a',charcoal:'#2b2b2b'};
+let db={v:1,look:'blue',cur:'',items:[],mm:.5,thread:'#0b3fa8',fabric:'#f4f1ea'},mode='edit',newT=3,a=0,b=0,zoom=0,U=[],R=[],timer=0,pic=null,actual=false,dragging=null,storeOK=true,toastMsg='';
 const cur=()=>db.items.find(d=>d.id==db.cur)||db.items[0],P=()=>cur().p,lo=()=>Math.min(a,b),hi=()=>Math.max(a,b);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));storeOK=true}catch(e){storeOK=false}
  $('saved').textContent=storeOK?'Saved in this browser':"Can't save here, so export a backup"}
@@ -211,6 +216,9 @@ $('flipy').onclick=()=>edit(p=>p.forEach(q=>q[1]=ROWS-q[1]));
 document.querySelectorAll('[data-n]').forEach(e=>e.onclick=()=>nudge(...e.dataset.n.split(',').map(Number)));
 $('mm').onchange=e=>{const v=+e.target.value;if(v>=.1&&v<=2)db.mm=v;e.target.value=db.mm;save();render()};
 $('cThread').oninput=e=>{db.thread=e.target.value;save();preview()};$('cFabric').oninput=e=>{db.fabric=e.target.value;save();preview()};
+const paint=()=>{document.documentElement.dataset.look=$('look').value=db.look;$('cThread').value=db.thread};
+// the thread follows the look until the person picks a thread colour of their own
+$('look').onchange=e=>{if(db.thread==LOOKS[db.look])db.thread=LOOKS[e.target.value];db.look=e.target.value;paint();save();preview()};
 $('actual').onclick=()=>{actual=!actual;$('actual').setAttribute('aria-pressed',actual);preview()};
 addEventListener('keydown',e=>{if(e.target.closest('input:not([type=range]):not([type=checkbox]),textarea,select'))return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;let f;
  if(c&&k=='z')f=e.shiftKey?redo:undo;else if(c&&k=='y')f=redo;else if(c||e.altKey)return;else if(k=='d')f=()=>setMode('draw');else if(k=='e')f=()=>setMode('edit');else if(k=='s')f=()=>setT(1);else if(k=='t')f=()=>setT(3);else if(k=='delete'||k=='backspace')f=del;else if(k=='[')f=()=>sel(b-1);else if(k==']')f=()=>sel(b+1);
@@ -243,7 +251,7 @@ const HELP=[
 [$('split'),'Split','Adds a point halfway along the line arriving at the selected point. Use it to break up a long line or to bend one.'],
 [$('lnums'),'Numbers','Shows each point\'s place in the sewing order. A spot used more than once shows all its numbers, such as 4/6.'],
 [$('keys'),'Shortcuts','D for Draw, E for Edit. S for single, T for triple.','[ and ] step to the previous and next point. Delete removes the selection.','Click the grid, then use the arrow keys to nudge. Ctrl or Cmd with Z undoes, and adding Shift redoes.'],
-[$('actual'),'Preview','Shows the stitch repeating, in your thread and fabric colours. The colours are only for this page.','Actual size is a guess. It depends on your screen and on the grid step under Adjust.'],
+[$('actual'),'Preview','Shows the stitch repeating, in your thread and fabric colours. They\'re only for this page. Until you pick a thread colour, it follows the Colours menu at the top.','Actual size is a guess. It depends on your screen and on the grid step under Adjust.'],
 [h2('Key it into the machine'),'Keying it in','The F420 can\'t load stitches from a computer, so you enter each point by hand.','Fit foot N, open My Custom Stitch on the machine, then match length and width with its − and + keys. Press Next point here each time you confirm one there.'],
 [$('ldim'),'Fade unsewn part','Greys out everything after the current point, so you can see how far through the stitch you are.'],
 [h2('Points'),'Points','Every point in sewing order. Click a row to select it.','Shift-click a second row to select everything between them. You can then move, delete or change the stitch type of the whole range.'],
@@ -263,8 +271,8 @@ for(const[el,t,...ps]of HELP){const w=document.createElement('span'),q=document.
  el.replaceWith(w);w.append(el,q);q.onclick=()=>{const same=asker==q;shut();if(same)return;asker=q;fly.replaceChildren(...[t,...ps].map((s,i)=>{const e=document.createElement(i?'p':'b');e.textContent=s;return e}));fly.hidden=false;q.setAttribute('aria-expanded','true');q.setAttribute('aria-describedby','fly');place()}}
 addEventListener('pointerdown',e=>{if(asker&&!e.target.closest('#fly,.q'))shut()});addEventListener('keydown',e=>{if(e.key=='Escape'&&asker){e.preventDefault();shut(true)}});addEventListener('resize',place);
 // start
-function good(d){if(!d||!Array.isArray(d.items))return null;const it=d.items.map(i=>({id:String(i.id||uid()),name:String(i.name||'Untitled'),p:clean(i.p).p}));if(!it.length)return null;const col=(v,z)=>/^#[0-9a-f]{6}$/i.test(v)?v:z;return{v:1,cur:it.some(i=>i.id==d.cur)?d.cur:it[0].id,items:it,mm:d.mm>=.1&&d.mm<=2?+d.mm:.5,thread:col(d.thread=='#a8123f'?'':d.thread,'#0b3fa8'),fabric:col(d.fabric,'#f4f1ea')}}
+function good(d){if(!d||!Array.isArray(d.items))return null;const it=d.items.map(i=>({id:String(i.id||uid()),name:String(i.name||'Untitled'),p:clean(i.p).p}));if(!it.length)return null;const col=(v,z)=>/^#[0-9a-f]{6}$/i.test(v)?v:z;return{v:1,cur:it.some(i=>i.id==d.cur)?d.cur:it[0].id,items:it,mm:d.mm>=.1&&d.mm<=2?+d.mm:.5,look:Object.hasOwn(LOOKS,d.look)?d.look:'blue',thread:col(!d.look&&d.thread=='#a8123f'?'':d.thread,'#0b3fa8'),fabric:col(d.fabric,'#f4f1ea')}}
 function start(h){let s=null;try{s=good(JSON.parse(localStorage.getItem(KEY)))}catch(e){}s=s||good(h&&h.db);if(s)db=s;else{db.items=examples();db.cur=db.items[1].id}
- a=b=Math.max(0,P().length-1);$('mm').value=db.mm;$('cThread').value=db.thread;$('cFabric').value=db.fabric;save();render();let W=0;const ro=new ResizeObserver(()=>{const w=$('wrap').clientWidth;if(w!=W){W=w;preview()}});ro.observe($('wrap'))}
+ a=b=Math.max(0,P().length-1);$('mm').value=db.mm;paint();$('cFabric').value=db.fabric;save();render();let W=0;const ro=new ResizeObserver(()=>{const w=$('wrap').clientWidth;if(w!=W){W=w;preview()}});ro.observe($('wrap'))}
 start({});
 }</script></body></html>
